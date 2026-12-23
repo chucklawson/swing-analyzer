@@ -45,7 +45,29 @@ While the camera is running you will see one of these status badges in the top-l
 
 Tap the **camera-flip icon** (top-right of video, visible when Listening) to switch between front and rear cameras.
 
-Tap **Stop** to turn the camera off.
+Tap the **↕ Portrait / ↔ Landscape** button (next to Start Camera) to choose the capture orientation before or while the camera is running. If the camera is already on it restarts automatically with the new framing. The choice is remembered across sessions.
+
+Tap **Stop Camera** to turn the camera off.
+
+### Camera zoom
+
+While the camera is **Listening** or **Recording**, zoom preset buttons appear centred at the bottom of the video:
+
+| Button | Effect |
+|---|---|
+| **0.5×** | Ultra-wide (front camera and iPhone Pro rear — where supported) |
+| **0.75×** | Moderate wide (front camera and iPhone Pro rear — where supported) |
+| **1×** | Standard / native field of view |
+| **1.5×** | Slight zoom in |
+| **2×** | Zoomed in |
+
+Only the levels the active camera actually supports are shown — rear cameras on non-Pro iPhones typically show **1× 1.5× 2×** only. The active level is highlighted in yellow. The zoom choice is remembered across sessions.
+
+---
+
+### Replay last clip
+
+After a clip is saved, a **↺** (replay) button appears in the header row. Tap it at any time (even after the auto-review finishes) to watch the last clip again. The button disappears once the camera is recording a new clip.
 
 ---
 
@@ -101,6 +123,9 @@ Default: **400 ms**.
 
 #### Record practice swings (motion only)
 When checked, a clip also saves on motion alone — no impact sound required. Use this for putting practice or slow-motion drill work where there is no audible impact. Off by default.
+
+#### Cap clips at 10
+When checked, once you have 10 clips stored the oldest is automatically deleted before each new one is saved. Useful for keeping storage tidy during a long practice session. Off by default.
 
 #### Reset box
 Returns the ROI to the default centre position.
@@ -170,13 +195,22 @@ Tap the video area or the load button to pick a clip from your device. Two video
 
 | Control | Description |
 |---|---|
-| **Speed presets** (30 / 15 / 10 / 5 / 2 / 1 fps) | Slow the video down for frame-by-frame review |
+| **Speed presets** | Slow the video down for frame-by-frame review. For clips recorded at high frame rates (e.g. 120 fps on iPhone 15 Pro and later) the native frame rate appears as an extra preset at the top of the row so you can play the clip at true speed. |
+| **On Impact** | Jump to 2 frames before the detected ball impact. Only appears on clips recorded by this app — the impact time is embedded in the filename. |
+| **⏮** | Jump to the start of the clip. |
+| **◀ Frame / Frame ▶** | Step one frame at a time. Uses the clip's actual recorded frame rate, so on a 120 fps clip each step is 1/120 s. |
 | **Sync** | Lock both videos to the same playback position and speed |
 | **Play / Pause** | Space bar on desktop; tap the video on mobile |
 
 ### Drawing tools
 
-Tap the **pencil icon** to enter drawing mode. Drag on the video to draw reference lines. These lines stay on screen as the video plays and are useful for checking alignment angles, shaft plane, and follow-through path. The colour palette changes the line colour.
+Tap the **pencil icon** to enter drawing mode. Tap the video once to set a start point, then tap again to place a line between the two points. The mode exits automatically after each line so you don't accidentally start a second one immediately. Lines stay on screen as the video plays and are useful for checking alignment angles, shaft plane, and follow-through path.
+
+The colour palette changes the line colour. The **H** button places a horizontal reference line through the tapped point; the **V** button places a vertical one. Each H/V press is single-fire — the mode exits after the line is placed.
+
+**Extend to edge** — when this checkbox is on, all lines (free-draw, H, and V) are extended all the way to the edges of the canvas instead of being drawn at half-frame length. Useful for full-width alignment guides.
+
+Lines **scale proportionally** when the video container changes size (rotating the device or resizing the browser window), so they stay over the same part of the swing.
 
 ### Zoom
 
@@ -202,6 +236,9 @@ Tap the **cube icon** to open the 3D skeleton view. The detected pose is shown a
 | Motion thresholds (from calibration) | localStorage |
 | Motion-only mode | localStorage |
 | Clip count per day | localStorage |
+| Camera orientation (portrait / landscape) | localStorage |
+| Camera zoom level | localStorage |
+| Cap clips at 10 | localStorage |
 
 Clearing browser site data will reset all settings to defaults.
 
@@ -215,6 +252,7 @@ Use this after an update to verify nothing regressed:
 - [ ] Move box via body drag; resize via corner handles; Reset box returns to default
 - [ ] Start camera in portrait, flip to front camera, flip back — clip saving still works
 - [ ] Normal swing (club motion + impact sound) → clip saves, review plays
+- [ ] ↺ replay button appears after first clip; replays correctly
 - [ ] Clap loudly without moving camera → no clip (audio-only rejection in debug log)
 - [ ] Walk through ROI slowly without making noise → no clip (motion-only rejection)
 - [ ] Swing twice rapidly → only one clip (second blocked by cooldown)
@@ -222,6 +260,15 @@ Use this after an update to verify nothing regressed:
 - [ ] Calibrate: hold still 3 s → result appears; Apply → thresholds update
 - [ ] Debug panel: motion and audio bars animate in real time
 - [ ] False-trigger and Missed-swing buttons appear during review and log to localStorage
-- [ ] Clips load in Analyzer, playback speed controls work, sync locks both videos
+- [ ] Portrait/Landscape toggle: container changes aspect ratio; camera restarts if already on
+- [ ] Zoom buttons appear when camera is on; active level highlights; zoom persists after restart
+- [ ] Rear camera shows 1× 1.5× 2× only; front camera shows all supported levels
+- [ ] Cap clips at 10: enable, record 11 clips, verify only 10 remain
+- [ ] Clips load in Analyzer, speed presets include clip's native FPS for high-speed clips
+- [ ] On Impact button seeks to 2 frames before impact; correct frame shown
+- [ ] Frame-step on a 120 fps clip advances by 1/120 s per press
+- [ ] H and V line buttons each place one line then exit automatically
+- [ ] Extend to edge: draw a free line and an H line — both reach canvas edges
+- [ ] Rotate device with lines drawn — lines scale to stay over the same swing area
 - [ ] Pose overlay activates and tracks joints during playback
 - [ ] Zoom in and out; full-screen mode
