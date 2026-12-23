@@ -248,6 +248,17 @@ export default function CreateVideos() {
   const [ballDebugOpen, setBallDebugOpen] = useState(false)
   const debugDragRef   = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
 
+  const [cameraOrientation, setCameraOrientation] = useState<'landscape' | 'portrait'>(
+    () => (localStorage.getItem('camera-orientation') as 'landscape' | 'portrait') ?? 'landscape'
+  )
+  const cameraOrientationRef = useRef<'landscape' | 'portrait'>(
+    (localStorage.getItem('camera-orientation') as 'landscape' | 'portrait') ?? 'landscape'
+  )
+
+  const [zoom,       setZoom]       = useState<number>(() => Number(localStorage.getItem('camera-zoom') ?? 1))
+  const zoomRef                     = useRef<number>(Number(localStorage.getItem('camera-zoom') ?? 1))
+  const [zoomLevels, setZoomLevels] = useState<number[]>([])
+
   const [calibPhase,     setCalibPhase]     = useState<null | 'waiting' | 'ball' | 'mic' | 'done'>(null)
   const [calibStatus,    setCalibStatus]    = useState('')
   const calibCancelRef = useRef(false)
@@ -267,6 +278,14 @@ export default function CreateVideos() {
   useEffect(() => { roiRef.current = roi }, [roi])
   useEffect(() => { configRef.current = config }, [config])
   useEffect(() => { capAt10Ref.current = capAt10; localStorage.setItem('capAt10', String(capAt10)) }, [capAt10])
+  useEffect(() => {
+    cameraOrientationRef.current = cameraOrientation
+    localStorage.setItem('camera-orientation', cameraOrientation)
+  }, [cameraOrientation])
+  useEffect(() => {
+    zoomRef.current = zoom
+    localStorage.setItem('camera-zoom', String(zoom))
+  }, [zoom])
   // Wire debug canvas to ball detector after it renders; also clears it when closed
   useEffect(() => {
     const isActive = status === 'listening' || status === 'recording' || status === 'reviewing'
@@ -379,8 +398,8 @@ export default function CreateVideos() {
         stream = await navigator.mediaDevices.getUserMedia({
           video: {
             facingMode: { ideal: facingRef.current },
-            width:  { ideal: 1280 },
-            height: { ideal: 720 },
+            width:  { ideal: cameraOrientationRef.current === 'portrait' ? 720  : 1280 },
+            height: { ideal: cameraOrientationRef.current === 'portrait' ? 1280 : 720  },
             frameRate: { ideal: 120 },
           },
           audio: { echoCancellation: { ideal: false }, noiseSuppression: { ideal: false }, autoGainControl: { ideal: false } },
@@ -391,6 +410,20 @@ export default function CreateVideos() {
       }
       streamRef.current = stream
       actualFpsRef.current = Math.round(stream.getVideoTracks()[0]?.getSettings().frameRate ?? 30)
+
+      // Detect zoom capability and apply saved zoom level
+      {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const caps = (stream.getVideoTracks()[0]?.getCapabilities() as any)?.zoom
+        if (caps) {
+          const PRESETS = [0.5, 1, 1.5, 2]
+          const levels = PRESETS.filter(l => l >= (caps.min ?? 1) - 0.05 && l <= (caps.max ?? 10) + 0.05)
+          setZoomLevels(levels)
+          setTimeout(() => applyZoom(zoomRef.current), 300)
+        } else {
+          setZoomLevels([])
+        }
+      }
 
       if (videoRef.current) {
         videoRef.current.srcObject = stream
@@ -456,6 +489,42 @@ export default function CreateVideos() {
       }
       setStatus('idle')
     }
+  }
+
+  async function applyZoom(level: number) {
+    const track = streamRef.current?.getVideoTracks()[0]
+    if (!track) return
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const caps = (track.getCapabilities() as any)?.zoom
+      if (!caps) return
+      const clamped = Math.max(caps.min ?? 1, Math.min(caps.max ?? 10, level))
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await track.applyConstraints({ advanced: [{ zoom: clamped } as any] })
+      if (clamped !== level) setZoom(clamped)
+    } catch { /* zoom not supported */ }
+  }
+
+  async function toggleOrientation() {
+    const next: 'landscape' | 'portrait' =
+      cameraOrientationRef.current === 'landscape' ? 'portrait' : 'landscape'
+    cameraOrientationRef.current = next
+    setCameraOrientation(next)
+    if (!streamRef.current) return
+    audioDetectorRef.current?.stop();  audioDetectorRef.current  = null
+    swingFusionRef.current?.reset();   swingFusionRef.current    = null
+    ballDetectorRef.current?.stop();   ballDetectorRef.current   = null
+    armedRef.current = false; setArmed(false); setBallPos(null)
+    stopRollingRecorder()
+    streamRef.current?.getTracks().forEach(t => t.stop())
+    audioCtxRef.current?.close()
+    streamRef.current = null
+    audioCtxRef.current = null
+    analyserRef.current = null
+    cooldownRef.current = false
+    capturingRef.current = false
+    recorderReadyRef.current = false
+    await start()
   }
 
   async function flipCamera() {
@@ -929,6 +998,7 @@ export default function CreateVideos() {
     peakLevelRef.current = 0
     setArmed(false)
     setBallPos(null)
+    setZoomLevels([])
   }
 
   const active = status === 'listening' || status === 'recording' || status === 'reviewing'
@@ -1103,7 +1173,11 @@ export default function CreateVideos() {
         >?</button>
       </div>
 
-      <div className="w-full max-w-2xl aspect-video bg-black rounded-xl overflow-hidden relative">
+      <div className={`bg-black rounded-xl overflow-hidden relative ${
+        cameraOrientation === 'portrait'
+          ? 'w-full max-w-xs aspect-[9/16]'
+          : 'w-full max-w-2xl aspect-video'
+      }`}>
         <video
           ref={videoRef}
           className="absolute inset-0 w-full h-full object-cover"
@@ -1195,6 +1269,26 @@ export default function CreateVideos() {
                 <circle cx="12" cy="13" r="3"/>
               </svg>
             </button>
+          )}
+          {(status === 'listening' || status === 'recording') && zoomLevels.length > 0 && (
+            <div
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5"
+              style={{ pointerEvents: 'auto' }}
+            >
+              {zoomLevels.map(level => (
+                <button
+                  key={level}
+                  onClick={() => { setZoom(level); applyZoom(level) }}
+                  className={`px-2.5 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer ${
+                    zoom === level
+                      ? 'bg-yellow-400 text-black'
+                      : 'bg-black/50 text-white hover:bg-black/70'
+                  }`}
+                >
+                  {level}×
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
@@ -1598,6 +1692,13 @@ export default function CreateVideos() {
       )}
 
       <div className="flex gap-3">
+        <button
+          onClick={toggleOrientation}
+          className="px-4 py-3 rounded-xl bg-gray-700 hover:bg-gray-600 text-white font-medium active:scale-95 transition-all cursor-pointer"
+          title={`Switch to ${cameraOrientation === 'landscape' ? 'portrait' : 'landscape'}`}
+        >
+          {cameraOrientation === 'landscape' ? '↕ Portrait' : '↔ Landscape'}
+        </button>
         {status === 'idle' || status === 'starting' ? (
           <button
             onClick={start}

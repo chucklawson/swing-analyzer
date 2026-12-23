@@ -17,7 +17,13 @@
       "Bash(Get-ChildItem -Path \"D:\\\\awsGitRepos\\\\swing-analyzer\\\\src\" -Filter \"*.tsx\")",
       "Bash(Select-Object Name)",
       "Bash(git -C D:/awsGitRepos/swing-analyzer diff HEAD~1 -- src/App.tsx)",
-      "Bash(node *)"
+      "Bash(node *)",
+      "Bash(aws sts get-caller-identity *)",
+      "Bash(findstr /i \"\\\\.tsx \\\\.ts \\\\.jsx \\\\.js\")",
+      "Bash(Get-ChildItem -Path \"D:\\\\awsGitRepos\\\\swing-analyzer\\\\src\" -Recurse)",
+      "Bash(Select-Object FullName)",
+      "Bash(Get-ChildItem -Path \"D:\\\\awsGitRepos\\\\swing-analyzer\" -Directory)",
+      "Bash(Select-Object -First 20)"
     ]
   }
 }
