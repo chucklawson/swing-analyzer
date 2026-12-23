@@ -417,8 +417,7 @@ export default function CreateVideos() {
         const caps = (stream.getVideoTracks()[0]?.getCapabilities() as any)?.zoom
         if (caps) {
           const PRESETS = [0.5, 0.75, 1, 1.5, 2]
-          // Only filter by max — sub-1 presets may switch to ultra-wide even if min is reported as 1
-          const levels = PRESETS.filter(l => l <= (caps.max ?? 10) + 0.05)
+          const levels = PRESETS.filter(l => l >= (caps.min ?? 1) - 0.05 && l <= (caps.max ?? 10) + 0.05)
           setZoomLevels(levels)
           setTimeout(() => applyZoom(zoomRef.current), 300)
         } else {
