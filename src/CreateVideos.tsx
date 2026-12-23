@@ -416,8 +416,9 @@ export default function CreateVideos() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const caps = (stream.getVideoTracks()[0]?.getCapabilities() as any)?.zoom
         if (caps) {
-          const PRESETS = [0.5, 1, 1.5, 2]
-          const levels = PRESETS.filter(l => l >= (caps.min ?? 1) - 0.05 && l <= (caps.max ?? 10) + 0.05)
+          const PRESETS = [0.5, 0.75, 1, 1.5, 2]
+          // Only filter by max — sub-1 presets may switch to ultra-wide even if min is reported as 1
+          const levels = PRESETS.filter(l => l <= (caps.max ?? 10) + 0.05)
           setZoomLevels(levels)
           setTimeout(() => applyZoom(zoomRef.current), 300)
         } else {
@@ -498,11 +499,11 @@ export default function CreateVideos() {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const caps = (track.getCapabilities() as any)?.zoom
       if (!caps) return
-      const clamped = Math.max(caps.min ?? 1, Math.min(caps.max ?? 10, level))
+      // Pass the value directly — sub-1 levels trigger ultra-wide on iPhone Pro
+      // even when getCapabilities() reports min:1
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await track.applyConstraints({ advanced: [{ zoom: clamped } as any] })
-      if (clamped !== level) setZoom(clamped)
-    } catch { /* zoom not supported */ }
+      await track.applyConstraints({ advanced: [{ zoom: level } as any] })
+    } catch { /* level not supported on this device */ }
   }
 
   async function toggleOrientation() {
