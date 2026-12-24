@@ -265,12 +265,35 @@ export default function CreateVideos() {
 
   const [clearStatus,    setClearStatus]    = useState<null | 'clearing' | 'done'>(null)
   const [clearCount,     setClearCount]     = useState(0)
+  const [opfsLastClip,   setOpfsLastClip]   = useState<string | null>(null)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const hasFsApi  = 'showDirectoryPicker' in (window as any)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const hasOpfs   = 'storage' in navigator && typeof (navigator.storage as any).getDirectory === 'function'
 
   useEffect(() => () => teardown(), [])
+  // On mount, find the most recent OPFS clip so the replay button is active immediately
+  useEffect(() => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    if (!(navigator.storage as any)?.getDirectory) return
+    ;(async () => {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const root = await (navigator.storage as any).getDirectory()
+        const names: string[] = []
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        for await (const [name, handle] of (root as any).entries()) {
+          if (handle.kind === 'file' && /^\d{8}_\d{6}_\d+_[FD](?:_\d+){0,2}\.(mp4|webm)$/.test(name)) {
+            names.push(name)
+          }
+        }
+        if (names.length > 0) {
+          names.sort()
+          setOpfsLastClip(names[names.length - 1])
+        }
+      } catch { /* non-fatal */ }
+    })()
+  }, [])
   // Persist config when it changes
   useEffect(() => { saveConfig({ ...config, roi }) }, [config, roi])
   // Keep refs in sync so callbacks always read the latest values
@@ -785,6 +808,9 @@ export default function CreateVideos() {
     } catch { /* non-fatal — partial delete is still progress */ }
     setClearCount(count)
     setClearStatus('done')
+    setOpfsLastClip(null)
+    setHasLastClip(false)
+    lastClipBlobRef.current = null
     setTimeout(() => setClearStatus(null), 4000)
   }
 
@@ -1158,9 +1184,24 @@ export default function CreateVideos() {
           title="Home"
         >⌂</button>
         <h1 className="text-3xl font-semibold tracking-tight">Create Videos</h1>
-        {hasLastClip && status !== 'recording' && (
+        {(hasLastClip || !!opfsLastClip) && status !== 'recording' && (
           <button
-            onClick={() => { stopRollingRecorder(); showReview(lastClipBlobRef.current!) }}
+            onClick={async () => {
+              if (status === 'reviewing') return
+              if (lastClipBlobRef.current) {
+                stopRollingRecorder()
+                showReview(lastClipBlobRef.current)
+              } else if (opfsLastClip) {
+                try {
+                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                  const root = await (navigator.storage as any).getDirectory()
+                  const fh = await root.getFileHandle(opfsLastClip)
+                  const file = await fh.getFile()
+                  stopRollingRecorder()
+                  showReview(file)
+                } catch { /* non-fatal — file may have been removed externally */ }
+              }
+            }}
             disabled={status === 'reviewing'}
             className={`ml-auto h-16 w-32 rounded-2xl flex items-center justify-center text-white text-3xl transition-colors ${status === 'reviewing' ? 'bg-green-700 animate-pulse cursor-not-allowed' : 'bg-gray-700 hover:bg-gray-600'}`}
             title={status === 'reviewing' ? 'Replaying…' : 'Replay last clip'}
@@ -1168,7 +1209,7 @@ export default function CreateVideos() {
         )}
         <button
           onClick={() => setShowHelp(true)}
-          className={`${hasLastClip && status !== 'recording' ? '' : 'ml-auto '}w-8 h-8 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-gray-300 font-semibold cursor-pointer`}
+          className={`${(hasLastClip || !!opfsLastClip) && status !== 'recording' ? '' : 'ml-auto '}w-8 h-8 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-gray-300 font-semibold cursor-pointer`}
           title="Help"
         >?</button>
       </div>
