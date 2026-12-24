@@ -1162,7 +1162,7 @@ export default function CreateVideos() {
         {hasLastClip && status !== 'recording' && status !== 'reviewing' && (
           <button
             onClick={() => { stopRollingRecorder(); showReview(lastClipBlobRef.current!) }}
-            className="ml-auto w-8 h-8 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-white text-lg transition-colors"
+            className="ml-auto w-16 h-16 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-white text-3xl transition-colors"
             title="Replay last clip"
           >↺</button>
         )}
