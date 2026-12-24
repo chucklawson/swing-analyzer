@@ -5,7 +5,6 @@ import { AudioDetector } from './lib/audioDetector.ts'
 import { SwingFusion } from './lib/swingFusion.ts'
 import { TraceRecorder } from './lib/traceRecorder.ts'
 import { BallDetector, type BallPosition } from './lib/ballDetector.ts'
-import { VoiceDetector } from './lib/voiceDetector.ts'
 import RoiOverlay from './components/RoiOverlay.tsx'
 import DebugPanel from './components/DebugPanel.tsx'
 import type { VideoFitInfo } from './lib/roiCoords.ts'
@@ -213,7 +212,6 @@ export default function CreateVideos() {
   const peakLevelRef      = useRef(0)
   const armedRef          = useRef(false)
   const configRef         = useRef<SwingConfig>(loadConfig())
-  const voiceReplayRef    = useRef<(() => void) | null>(null)
   const actualFpsRef      = useRef<number>(30)
   const lastClipBlobRef   = useRef<Blob | null>(null)
   const capAt10Ref        = useRef(false)
@@ -267,8 +265,6 @@ export default function CreateVideos() {
 
   const [clearStatus,    setClearStatus]    = useState<null | 'clearing' | 'done'>(null)
   const [clearCount,     setClearCount]     = useState(0)
-  const [voiceEnabled,   setVoiceEnabled]   = useState(() => loadConfig().voiceEnabled ?? false)
-
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const hasFsApi  = 'showDirectoryPicker' in (window as any)
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -276,7 +272,7 @@ export default function CreateVideos() {
 
   useEffect(() => () => teardown(), [])
   // Persist config when it changes
-  useEffect(() => { saveConfig({ ...config, roi, voiceEnabled }) }, [config, roi, voiceEnabled])
+  useEffect(() => { saveConfig({ ...config, roi }) }, [config, roi])
   // Keep refs in sync so callbacks always read the latest values
   useEffect(() => { roiRef.current = roi }, [roi])
   useEffect(() => { configRef.current = config }, [config])
@@ -296,22 +292,6 @@ export default function CreateVideos() {
       ballDetectorRef.current.setDebugCanvas(ballDebugOpen ? ballDebugCanvasRef.current : null)
     }
   }, [status, config.ballDetectionEnabled, ballDebugOpen])
-
-  // Keep voiceReplayRef current so the VoiceDetector callback never captures stale closures
-  voiceReplayRef.current = () => {
-    if (hasLastClip && status !== 'recording' && status !== 'reviewing') {
-      stopRollingRecorder()
-      showReview(lastClipBlobRef.current!)
-    }
-  }
-
-  // Start/stop VoiceDetector based on voiceEnabled toggle
-  useEffect(() => {
-    if (!voiceEnabled || !VoiceDetector.isSupported()) return
-    const detector = new VoiceDetector(() => voiceReplayRef.current?.())
-    detector.start()
-    return () => detector.stop()
-  }, [voiceEnabled])
 
   // Keep fitInfo in sync with the video element's actual dimensions
   const updateFitInfo = useCallback(() => {
@@ -1185,16 +1165,9 @@ export default function CreateVideos() {
             title="Replay last clip"
           >↺</button>
         )}
-        {VoiceDetector.isSupported() && (
-          <button
-            onClick={() => setVoiceEnabled(v => !v)}
-            className={`${hasLastClip && status !== 'recording' && status !== 'reviewing' ? '' : 'ml-auto '}w-14 h-14 rounded-full flex items-center justify-center text-2xl transition-colors ${voiceEnabled ? 'bg-green-700 hover:bg-green-600' : 'bg-gray-700 hover:bg-gray-600'}`}
-            title={voiceEnabled ? 'Voice on — say "Replay"' : 'Voice off'}
-          >🎤</button>
-        )}
         <button
           onClick={() => setShowHelp(true)}
-          className={`${VoiceDetector.isSupported() ? '' : hasLastClip && status !== 'recording' && status !== 'reviewing' ? '' : 'ml-auto '}w-8 h-8 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-gray-300 font-semibold cursor-pointer`}
+          className={`${hasLastClip && status !== 'recording' && status !== 'reviewing' ? '' : 'ml-auto '}w-8 h-8 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-gray-300 font-semibold cursor-pointer`}
           title="Help"
         >?</button>
       </div>
