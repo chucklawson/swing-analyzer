@@ -26,6 +26,7 @@ export interface SwingConfig {
   // ui
   showDebugPanel: boolean
   traceEnabled: boolean
+  voiceEnabled: boolean
 }
 
 export const DEFAULT_CONFIG: SwingConfig = {
@@ -43,6 +44,7 @@ export const DEFAULT_CONFIG: SwingConfig = {
   roi: { x: 0.36, y: 0.79, w: 0.28, h: 0.14 },
   showDebugPanel: false,
   traceEnabled: false,
+  voiceEnabled: false,
 }
 
 const CONFIG_KEY = 'swing-config'
