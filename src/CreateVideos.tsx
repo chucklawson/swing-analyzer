@@ -1158,16 +1158,17 @@ export default function CreateVideos() {
           title="Home"
         >⌂</button>
         <h1 className="text-3xl font-semibold tracking-tight">Create Videos</h1>
-        {hasLastClip && status !== 'recording' && status !== 'reviewing' && (
+        {hasLastClip && status !== 'recording' && (
           <button
             onClick={() => { stopRollingRecorder(); showReview(lastClipBlobRef.current!) }}
-            className="ml-auto w-16 h-16 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-white text-3xl transition-colors"
-            title="Replay last clip"
+            disabled={status === 'reviewing'}
+            className={`ml-auto h-16 w-32 rounded-2xl flex items-center justify-center text-white text-3xl transition-colors ${status === 'reviewing' ? 'bg-green-700 animate-pulse cursor-not-allowed' : 'bg-gray-700 hover:bg-gray-600'}`}
+            title={status === 'reviewing' ? 'Replaying…' : 'Replay last clip'}
           >↺</button>
         )}
         <button
           onClick={() => setShowHelp(true)}
-          className={`${hasLastClip && status !== 'recording' && status !== 'reviewing' ? '' : 'ml-auto '}w-8 h-8 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-gray-300 font-semibold cursor-pointer`}
+          className={`${hasLastClip && status !== 'recording' ? '' : 'ml-auto '}w-8 h-8 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-gray-300 font-semibold cursor-pointer`}
           title="Help"
         >?</button>
       </div>
