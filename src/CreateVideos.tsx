@@ -838,8 +838,18 @@ export default function CreateVideos() {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const root = await (navigator.storage as any).getDirectory()
         await root.removeEntry(opfsLastClip)
-      } catch { /* non-fatal */ }
-      setOpfsLastClip(null)
+        const names: string[] = []
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        for await (const [name, handle] of (root as any).entries()) {
+          if (handle.kind === 'file' && /^\d{8}_\d{6}_\d+_[FD](?:_\d+){0,2}\.(mp4|webm)$/.test(name)) {
+            names.push(name)
+          }
+        }
+        names.sort()
+        setOpfsLastClip(names.length > 0 ? names[names.length - 1] : null)
+      } catch {
+        setOpfsLastClip(null)
+      }
     }
   }
 
@@ -1210,12 +1220,12 @@ export default function CreateVideos() {
       <div className="flex items-center gap-3 w-full max-w-2xl">
         <button
           onClick={() => { teardown(); navigate('/') }}
-          className="w-8 h-8 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center"
+          className="w-12 h-12 shrink-0 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center"
           title="Home"
         >⌂</button>
         <h1 className="text-3xl font-semibold tracking-tight">Create Videos</h1>
         {(hasLastClip || !!opfsLastClip) && status !== 'recording' && (
-          <div className="ml-auto flex gap-2">
+          <div className="ml-auto flex gap-2 shrink-0">
             <button
               onClick={deleteLastClip}
               disabled={status === 'reviewing' || fetchingClip}
@@ -1250,7 +1260,7 @@ export default function CreateVideos() {
         )}
         <button
           onClick={() => setShowHelp(true)}
-          className={`${(hasLastClip || !!opfsLastClip) && status !== 'recording' ? '' : 'ml-auto '}w-8 h-8 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-gray-300 font-semibold cursor-pointer`}
+          className={`${(hasLastClip || !!opfsLastClip) && status !== 'recording' ? '' : 'ml-auto '}w-12 h-12 shrink-0 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-gray-300 font-semibold cursor-pointer`}
           title="Help"
         >?</button>
       </div>
