@@ -1104,6 +1104,22 @@ export default function CreateVideos() {
               <p className="text-gray-400 text-xs leading-relaxed mt-1">For fewer false saves, enable <strong className="text-white">Require ball in ROI</strong> — the app will only save when a ball is visible in the box at the time of impact. See Ball Detection below.</p>
             </section>
 
+            {/* Replay & Delete */}
+            <section className="flex flex-col gap-2">
+              <h3 className="font-semibold text-green-400">Replay & Delete buttons</h3>
+              <div className="flex flex-col gap-2">
+                {[
+                  ['↺  Replay', 'Appears in the header once a clip exists. Tap to play back the most recent clip. The button pulses green while loading a clip from storage, then goes frosted-glass during playback.'],
+                  ['🗑  Delete', 'Appears next to Replay. Tap to permanently delete the most recent clip. The button flashes ✓ to confirm. If additional clips remain on the device the next most recent clip becomes available immediately.'],
+                ].map(([name, desc]) => (
+                  <div key={name}>
+                    <p className="text-white font-medium">{name}</p>
+                    <p className="text-gray-400 text-xs leading-relaxed">{desc}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
             {/* Status badges */}
             <section className="flex flex-col gap-2">
               <h3 className="font-semibold text-green-400">Status badges (top-left of video)</h3>
@@ -1166,7 +1182,8 @@ export default function CreateVideos() {
                 {[
                   ['Require ball in ROI', 'Master toggle. When checked, the app watches the ROI box every frame for a white golf ball. A clip only saves when the ball is confirmed visible (Armed) at the time of impact. Off by default.'],
                   ['Ball threshold (↑ stricter)', 'How much brighter than its background the ball must appear. Higher = stricter — only a clearly bright white ball triggers Armed. Lower = more permissive — detects dimmer balls but may false-trigger on bright grass or mats. If Armed stays on without a ball present, raise the threshold. If the ball is in the ROI but Armed never shows, lower it.'],
-                  ['Show ball detector view', 'Opens a small draggable window on the video showing exactly what the detector sees: bright areas are highlighted orange-red, the detected ball is circled in green, and a stats bar at the bottom shows mean brightness, threshold, and blob size. Drag the "⠿ Ball View" title bar to move it anywhere on the screen. Use this to tune Ball sens. — you want the ball to light up orange-red while the background stays dim.'],
+                  ['Show ball detector view', 'Opens a small draggable window on the video showing exactly what the detector sees: bright areas are highlighted orange-red, the detected ball is circled in green, and a stats bar at the bottom shows mean brightness, threshold, and blob size. Drag the "⠿ Ball View" title bar to move it anywhere on the screen. Use this to tune Ball threshold — you want the ball to light up orange-red while the background stays dim.'],
+                  ['Auto-Cal', 'Visible during Listening when ball detection is on. Guides a two-step automatic calibration: place the ball near the ROI box, tap Continue, and the app scans for the ball, re-centers the ROI on it, and sweeps the threshold to find the highest value that still detects the ball. It then ramps the Mic boost until background noise sits in the ideal range. Tap Cancel at any time to abort.'],
                 ].map(([name, desc]) => (
                   <div key={name}>
                     <p className="text-white font-medium">{name}</p>
@@ -1176,14 +1193,30 @@ export default function CreateVideos() {
               </div>
             </section>
 
+            {/* Profiles */}
+            <section className="flex flex-col gap-2">
+              <h3 className="font-semibold text-green-400">Profiles</h3>
+              <p className="text-gray-300 leading-relaxed">Six named profiles let you save and restore complete camera setups: <strong className="text-white">Front, DTL, Diag, Front-2, DTL-2, Diag-2</strong>. Each profile stores the ROI position, audio sensitivity, mic boost, ball detection settings, and all other configuration.</p>
+              <ul className="list-disc list-inside flex flex-col gap-1 text-gray-300 leading-relaxed">
+                <li>Tap <strong className="text-white">Save [name]</strong> to capture the current settings — button flashes ✓ Saved to confirm</li>
+                <li>Tap <strong className="text-white">Load [name]</strong> to restore a saved profile — dimmed until a profile has been saved for that slot</li>
+                <li>Profiles survive page reloads and can be loaded before or after starting the camera</li>
+                <li>Use the numbered slots (Front-2, DTL-2, Diag-2) for alternate setups — different distances, lighting, or courses</li>
+              </ul>
+            </section>
+
             {/* Controls */}
             <section className="flex flex-col gap-2">
               <h3 className="font-semibold text-green-400">Other controls</h3>
               <div className="flex flex-col gap-2">
                 {[
                   ['Audio sensitivity', 'How much louder than background a sound must be to count as an impact. Higher = only loud sharp strikes; lower = lighter contact also triggers. Default 2.5×.'],
-                  ['Front checkbox', 'Checked = front/face-on view, filenames end in _F. Unchecked = down-the-line, filenames end in _D.'],
-                  ['Flip camera icon', 'Top-right of video (visible when Listening) — switches between front and rear camera.'],
+                  ['Mic boost', 'Amplifies the microphone signal before the spike detector sees it (1–10×). Increase it in noisy outdoor environments or when the camera is far from the impact zone. Auto-Cal sets this automatically.'],
+                  ['Front / Down the line', 'Checked = front/face-on view, filenames end in _F. Unchecked = down-the-line, filenames end in _D.'],
+                  ['Cap clips at 10', 'When checked, automatically deletes the oldest clip whenever a new one is saved, keeping on-device storage to 10 clips maximum.'],
+                  ['↕ Portrait / ↔ Landscape', 'Toggles the camera between portrait (9:16) and landscape (16:9) aspect ratio. If the camera is already running it restarts automatically at the new orientation.'],
+                  ['Zoom (bottom of video)', 'Zoom preset buttons appear at the bottom of the live video on devices that support camera zoom. Tap 0.5× for the ultra-wide lens on Pro phones, or higher values to frame a tighter shot. The selected level is saved and restored automatically.'],
+                  ['Flip camera', 'Icon at the top-right of the video (visible when Listening) — switches between front and rear camera.'],
                   ['Reset box', 'Returns the ROI box to the default position — lower-left of frame, sized for a typical ball-at-address setup.'],
                 ].map(([name, desc]) => (
                   <div key={name}>
@@ -1203,7 +1236,7 @@ export default function CreateVideos() {
             {/* File names */}
             <section className="flex flex-col gap-2">
               <h3 className="font-semibold text-green-400">File names</h3>
-              <p className="text-gray-300 leading-relaxed">Files are saved as <span className="font-mono text-green-300 text-xs">YYYYMMDD_HHMMSS_count_F_2250_30.mp4</span> (or <span className="font-mono text-green-300 text-xs">_D_…</span>). The second-to-last number is the impact time in milliseconds from the end of the clip; the last number is the recorded frame rate. On iPhone 18 or newer, the app automatically requests 120 fps from the camera — the player's Speed buttons and frame-step precision will reflect the actual recorded rate. The count resets each day. All clips are saved automatically to the browser's private storage (OPFS) and accessible from the My Clips browser on the home screen.</p>
+              <p className="text-gray-300 leading-relaxed">Files are saved as <span className="font-mono text-green-300 text-xs">YYYYMMDD_HHMMSS_count_F_2250_30.mp4</span> (or <span className="font-mono text-green-300 text-xs">_D_…</span>). The second-to-last number is the impact time in milliseconds from the end of the clip; the last number is the recorded frame rate. On iPhone 15 Pro or newer, the app automatically requests 120 fps from the camera — the player's Speed buttons and frame-step precision will reflect the actual recorded rate. The count resets each day. All clips are saved automatically to the browser's private storage (OPFS) and accessible from the My Clips browser on the home screen.</p>
             </section>
 
 
@@ -1223,9 +1256,9 @@ export default function CreateVideos() {
           className="w-12 h-12 shrink-0 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center"
           title="Home"
         >⌂</button>
-        <h1 className="text-3xl font-semibold tracking-tight">Create Videos</h1>
+        <h1 className="text-3xl font-semibold tracking-tight min-w-0 truncate">Create Videos</h1>
         {(hasLastClip || !!opfsLastClip) && status !== 'recording' && (
-          <div className="ml-auto flex gap-2 shrink-0">
+          <div className="flex gap-2 shrink-0">
             <button
               onClick={deleteLastClip}
               disabled={status === 'reviewing' || fetchingClip}
@@ -1260,7 +1293,7 @@ export default function CreateVideos() {
         )}
         <button
           onClick={() => setShowHelp(true)}
-          className={`${(hasLastClip || !!opfsLastClip) && status !== 'recording' ? '' : 'ml-auto '}w-12 h-12 shrink-0 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-gray-300 font-semibold cursor-pointer`}
+          className="w-12 h-12 shrink-0 rounded-full bg-gray-700 hover:bg-gray-600 flex items-center justify-center text-gray-300 font-semibold cursor-pointer"
           title="Help"
         >?</button>
       </div>
