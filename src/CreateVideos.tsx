@@ -251,6 +251,7 @@ export default function CreateVideos() {
   }))
   const [profileSaveError, setProfileSaveError] = useState<string | null>(null)
   const [fetchingClip,     setFetchingClip]     = useState(false)
+  const [cameraActive,     setCameraActive]     = useState(false)
   const [ballPos,      setBallPos]      = useState<BallPosition | null>(null)
   const ballDebugCanvasRef = useRef<HTMLCanvasElement>(null)
   const [debugPos,     setDebugPos]     = useState({ x: 10, y: 60 })
@@ -510,6 +511,7 @@ export default function CreateVideos() {
       }
       updateFitInfo()
 
+      setCameraActive(true)
       setStatus('listening')
     } catch (err) {
       const name = (err as Error).name
@@ -722,9 +724,12 @@ export default function CreateVideos() {
   }
 
   function showReview(blob: Blob) {
+    const cameraWasRunning = !!streamRef.current
     const rev = reviewRef.current
     if (!rev) {
-      setStatus('listening'); cooldownRef.current = false; startRollingRecorder(); return
+      if (cameraWasRunning) { setStatus('listening'); cooldownRef.current = false; startRollingRecorder() }
+      else { setStatus('idle') }
+      return
     }
 
     const url = URL.createObjectURL(blob)
@@ -746,7 +751,8 @@ export default function CreateVideos() {
       URL.revokeObjectURL(url)
       if (videoRef.current) videoRef.current.style.visibility = ''
       setReviewTap(false)
-      setStatus('listening'); cooldownRef.current = false; startRollingRecorder()
+      if (cameraWasRunning) { setStatus('listening'); cooldownRef.current = false; startRollingRecorder() }
+      else { setStatus('idle') }
     }
 
     if (videoRef.current) videoRef.current.style.visibility = 'hidden'
@@ -821,6 +827,20 @@ export default function CreateVideos() {
     setHasLastClip(false)
     lastClipBlobRef.current = null
     setTimeout(() => setClearStatus(null), 4000)
+  }
+
+  async function deleteLastClip() {
+    flash('delete-clip')
+    lastClipBlobRef.current = null
+    setHasLastClip(false)
+    if (opfsLastClip) {
+      try {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const root = await (navigator.storage as any).getDirectory()
+        await root.removeEntry(opfsLastClip)
+      } catch { /* non-fatal */ }
+      setOpfsLastClip(null)
+    }
   }
 
   async function enforceClipCap() {
@@ -1026,6 +1046,7 @@ export default function CreateVideos() {
     triggerTimeRef.current   = null
     rollingInitRef.current   = null
     rollingChunksRef.current = []
+    setCameraActive(false)
     setStatus('idle')
     setReviewTap(false)
     setLevel(0)
@@ -1194,30 +1215,38 @@ export default function CreateVideos() {
         >⌂</button>
         <h1 className="text-3xl font-semibold tracking-tight">Create Videos</h1>
         {(hasLastClip || !!opfsLastClip) && status !== 'recording' && (
-          <button
-            onClick={async () => {
-              if (status === 'reviewing' || fetchingClip) return
-              if (lastClipBlobRef.current) {
-                stopRollingRecorder()
-                showReview(lastClipBlobRef.current)
-              } else if (opfsLastClip) {
-                setFetchingClip(true)
-                try {
-                  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                  const root = await (navigator.storage as any).getDirectory()
-                  const fh = await root.getFileHandle(opfsLastClip)
-                  const file = await fh.getFile()
+          <div className="ml-auto flex gap-2">
+            <button
+              onClick={deleteLastClip}
+              disabled={status === 'reviewing' || fetchingClip}
+              className={`h-16 w-32 rounded-2xl flex items-center justify-center text-white text-3xl transition-colors disabled:opacity-30 disabled:cursor-default cursor-pointer ${flashedBtn === 'delete-clip' ? 'bg-red-600' : 'bg-gray-700 hover:bg-red-700'}`}
+              title="Delete last clip"
+            >{flashedBtn === 'delete-clip' ? '✓' : '🗑'}</button>
+            <button
+              onClick={async () => {
+                if (status === 'reviewing' || fetchingClip) return
+                if (lastClipBlobRef.current) {
                   stopRollingRecorder()
-                  showReview(file)
-                } catch { /* non-fatal — file may have been removed externally */ } finally {
-                  setFetchingClip(false)
+                  showReview(lastClipBlobRef.current)
+                } else if (opfsLastClip) {
+                  setFetchingClip(true)
+                  try {
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    const root = await (navigator.storage as any).getDirectory()
+                    const fh = await root.getFileHandle(opfsLastClip)
+                    const file = await fh.getFile()
+                    stopRollingRecorder()
+                    showReview(file)
+                  } catch { /* non-fatal — file may have been removed externally */ } finally {
+                    setFetchingClip(false)
+                  }
                 }
-              }
-            }}
-            disabled={status === 'reviewing' || fetchingClip}
-            className={`ml-auto h-16 w-32 rounded-2xl flex items-center justify-center text-white text-3xl transition-colors ${fetchingClip ? 'bg-green-700 animate-pulse cursor-not-allowed' : status === 'reviewing' ? 'bg-transparent cursor-not-allowed' : 'bg-gray-700 hover:bg-gray-600'}`}
-            title={fetchingClip ? 'Loading…' : status === 'reviewing' ? 'Replaying…' : 'Replay last clip'}
-          >↺</button>
+              }}
+              disabled={status === 'reviewing' || fetchingClip}
+              className={`h-16 w-32 rounded-2xl flex items-center justify-center text-white text-3xl transition-colors ${fetchingClip ? 'bg-green-700 animate-pulse cursor-not-allowed' : status === 'reviewing' ? 'bg-white/10 backdrop-blur-sm cursor-not-allowed' : 'bg-gray-700 hover:bg-gray-600'}`}
+              title={fetchingClip ? 'Loading…' : status === 'reviewing' ? 'Replaying…' : 'Replay last clip'}
+            >↺</button>
+          </div>
         )}
         <button
           onClick={() => setShowHelp(true)}
@@ -1752,7 +1781,7 @@ export default function CreateVideos() {
         >
           {cameraOrientation === 'landscape' ? '↕ Portrait' : '↔ Landscape'}
         </button>
-        {status === 'idle' || status === 'starting' ? (
+        {status === 'idle' || status === 'starting' || (status === 'reviewing' && !cameraActive) ? (
           <button
             onClick={start}
             disabled={status === 'starting'}
