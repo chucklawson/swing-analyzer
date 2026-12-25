@@ -24,7 +24,8 @@
       "Bash(Select-Object FullName)",
       "Bash(Get-ChildItem -Path \"D:\\\\awsGitRepos\\\\swing-analyzer\" -Directory)",
       "Bash(Select-Object -First 20)",
-      "Bash(Select-Object -ExpandProperty Name)"
+      "Bash(Select-Object -ExpandProperty Name)",
+      "Bash(xargs grep -l \"Live Swings\\\\|Capture Live\")"
     ]
   }
 }

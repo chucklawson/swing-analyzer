@@ -237,11 +237,20 @@ export default function CreateVideos() {
   const [armed,        setArmed]        = useState(false)
   const [bgLevel,      setBgLevel]      = useState(0)
   const [flashedBtn,   setFlashedBtn]   = useState<string | null>(null)
-  const [profiles,         setProfiles]         = useState<{ F: boolean; D: boolean }>(() => ({
-    F: !!localStorage.getItem('swing-config-profile-F'),
-    D: !!localStorage.getItem('swing-config-profile-D'),
+  type ProfileType = 'F' | 'D' | 'Diag' | 'F2' | 'D2' | 'Diag2'
+  const PROFILE_LABELS: Record<ProfileType, string> = {
+    F: 'Front', D: 'DTL', Diag: 'Diag', F2: 'Front-2', D2: 'DTL-2', Diag2: 'Diag-2',
+  }
+  const [profiles,         setProfiles]         = useState<Record<ProfileType, boolean>>(() => ({
+    F:     !!localStorage.getItem('swing-config-profile-F'),
+    D:     !!localStorage.getItem('swing-config-profile-D'),
+    Diag:  !!localStorage.getItem('swing-config-profile-Diag'),
+    F2:    !!localStorage.getItem('swing-config-profile-F2'),
+    D2:    !!localStorage.getItem('swing-config-profile-D2'),
+    Diag2: !!localStorage.getItem('swing-config-profile-Diag2'),
   }))
   const [profileSaveError, setProfileSaveError] = useState<string | null>(null)
+  const [fetchingClip,     setFetchingClip]     = useState(false)
   const [ballPos,      setBallPos]      = useState<BallPosition | null>(null)
   const ballDebugCanvasRef = useRef<HTMLCanvasElement>(null)
   const [debugPos,     setDebugPos]     = useState({ x: 10, y: 60 })
@@ -338,7 +347,7 @@ export default function CreateVideos() {
     setTimeout(() => setFlashedBtn(k => k === key ? null : k), 900)
   }
 
-  function saveProfile(type: 'F' | 'D') {
+  function saveProfile(type: ProfileType) {
     try {
       localStorage.setItem(`swing-config-profile-${type}`, JSON.stringify({ ...config, roi }))
       setProfiles(prev => ({ ...prev, [type]: true }))
@@ -349,7 +358,7 @@ export default function CreateVideos() {
     }
   }
 
-  function loadProfile(type: 'F' | 'D') {
+  function loadProfile(type: ProfileType) {
     const raw = localStorage.getItem(`swing-config-profile-${type}`)
     if (!raw) return
     flash(`load-${type}`)
@@ -1187,11 +1196,12 @@ export default function CreateVideos() {
         {(hasLastClip || !!opfsLastClip) && status !== 'recording' && (
           <button
             onClick={async () => {
-              if (status === 'reviewing') return
+              if (status === 'reviewing' || fetchingClip) return
               if (lastClipBlobRef.current) {
                 stopRollingRecorder()
                 showReview(lastClipBlobRef.current)
               } else if (opfsLastClip) {
+                setFetchingClip(true)
                 try {
                   // eslint-disable-next-line @typescript-eslint/no-explicit-any
                   const root = await (navigator.storage as any).getDirectory()
@@ -1199,12 +1209,14 @@ export default function CreateVideos() {
                   const file = await fh.getFile()
                   stopRollingRecorder()
                   showReview(file)
-                } catch { /* non-fatal — file may have been removed externally */ }
+                } catch { /* non-fatal — file may have been removed externally */ } finally {
+                  setFetchingClip(false)
+                }
               }
             }}
-            disabled={status === 'reviewing'}
-            className={`ml-auto h-16 w-32 rounded-2xl flex items-center justify-center text-white text-3xl transition-colors ${status === 'reviewing' ? 'bg-green-700 animate-pulse cursor-not-allowed' : 'bg-gray-700 hover:bg-gray-600'}`}
-            title={status === 'reviewing' ? 'Replaying…' : 'Replay last clip'}
+            disabled={status === 'reviewing' || fetchingClip}
+            className={`ml-auto h-16 w-32 rounded-2xl flex items-center justify-center text-white text-3xl transition-colors ${fetchingClip ? 'bg-green-700 animate-pulse cursor-not-allowed' : status === 'reviewing' ? 'bg-transparent cursor-not-allowed' : 'bg-gray-700 hover:bg-gray-600'}`}
+            title={fetchingClip ? 'Loading…' : status === 'reviewing' ? 'Replaying…' : 'Replay last clip'}
           >↺</button>
         )}
         <button
@@ -1689,20 +1701,20 @@ export default function CreateVideos() {
       <div className="w-full max-w-2xl flex items-center gap-3">
         <span className="text-gray-400 text-sm w-20 shrink-0">Profiles</span>
         <div className="flex gap-2 flex-wrap flex-1">
-          {(['F', 'D'] as const).map(type => (
+          {(['F', 'D', 'Diag', 'F2', 'D2', 'Diag2'] as const).map(type => (
             <div key={type} className="flex gap-1">
               <button
                 onClick={() => saveProfile(type)}
                 className={`px-3 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${flashedBtn === `save-${type}` ? 'bg-blue-600 text-white' : 'bg-gray-700 hover:bg-gray-600 text-gray-300'}`}
               >
-                {flashedBtn === `save-${type}` ? '✓ Saved' : `Save ${type === 'F' ? 'Front' : 'DTL'}`}
+                {flashedBtn === `save-${type}` ? '✓ Saved' : `Save ${PROFILE_LABELS[type]}`}
               </button>
               <button
                 onClick={() => loadProfile(type)}
                 disabled={!profiles[type]}
                 className={`px-3 py-1.5 rounded-lg text-xs cursor-pointer disabled:opacity-30 disabled:cursor-default transition-colors ${flashedBtn === `load-${type}` ? 'bg-blue-600 text-white' : 'bg-green-800 hover:bg-green-700 text-green-200'}`}
               >
-                {flashedBtn === `load-${type}` ? '✓ Loaded' : `Load ${type === 'F' ? 'Front' : 'DTL'}`}
+                {flashedBtn === `load-${type}` ? '✓ Loaded' : `Load ${PROFILE_LABELS[type]}`}
               </button>
             </div>
           ))}
